@@ -1,0 +1,32 @@
+name: Sync upstream fork
+
+on:
+  schedule:
+    - cron: '0 1 * * *' # 09:00 Beijing / Singapore time
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream-main
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'RodneyMottley/awesome-gamedev-agent-skills' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Sync main from upstream without force
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          parent=$(gh api "repos/$GITHUB_REPOSITORY" --jq '.parent.full_name')
+          if [ "$parent" != 'gamedev-skills/awesome-gamedev-agent-skills' ]; then
+            echo 'Unexpected upstream repository; aborting.' >&2
+            exit 1
+          fi
+          # GitHub returns a nonzero status on merge conflicts or permission errors.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/merge-upstream" -f branch=main
